@@ -22,7 +22,7 @@
      避免 iOS 主屏幕图标的独立缓存停留在旧版（旧版带 viewport-fit=cover 会导致顶部发虚） -->
 <script>
 (function () {
-  var BUILD = '20261218f', KEY = 'schem.pwa.build';
+  var BUILD = '20261218g', KEY = 'schem.pwa.build';
   try {
     if (localStorage.getItem(KEY) !== BUILD && location.search.indexOf('pb=' + BUILD) < 0) {
       localStorage.setItem(KEY, BUILD);
@@ -147,8 +147,10 @@ kbd {
 /* 竖屏主屏幕模式：状态栏那层毛玻璃会盖住紧贴在它下方的顶栏，
    固定留足一段实白间隙，把顶栏推到毛玻璃区下面（env 在某些 iOS 版本返回 0，
    所以给一个兜底值，不纯依赖 env）。 */
-@media (display-mode: standalone) and (orientation: portrait) {
-  #app { padding-top: max(60px, env(safe-area-inset-top, 0px)); }
+/* 顶栏自身提升为独立合成层，避免被 iOS 状态栏的毛玻璃盖住；
+   只加在 .topbar 上，不动 #app —— 否则 transform 会改变抽屉 absolute 定位的包含块 */
+@media (display-mode: standalone) {
+  .topbar { transform: translateZ(0); }
 }
 
 /* ---------------- 顶栏 ---------------- */
@@ -9279,24 +9281,8 @@ body.dark .toast { background: #f0f2f6; color: #16181c; }
     window.__esd = app; // 便于调试
   }
 
-  /* iOS 主屏幕 Web App 首帧合成时，系统状态栏的毛玻璃层会错误盖住顶栏，
-     导致文字发虚；任何一次图层重合成（例如打开元件库抽屉）都会让它恢复正常。
-     这里在启动后主动触发一次等价的重合成，不必等用户先点元件库。 */
-  function kickComposite() {
-    var appEl = document.getElementById('app');
-    if (!appEl) return;
-    appEl.style.transform = 'translateZ(0)';
-    void appEl.offsetHeight;              // 强制 reflow，确保重合成发生
-    requestAnimationFrame(function () { appEl.style.transform = ''; });
-  }
-  function startApp() {
-    boot();
-    requestAnimationFrame(function () { requestAnimationFrame(kickComposite); });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
-  else startApp();
-  // 从后台切回前台时，iOS 会重新合成一次视图，毛玻璃可能再次出现，再踢一次
-  window.addEventListener('pageshow', kickComposite);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 
   return {  };
   })();
