@@ -22,7 +22,7 @@
      避免 iOS 主屏幕图标的独立缓存停留在旧版（旧版带 viewport-fit=cover 会导致顶部发虚） -->
 <script>
 (function () {
-  var BUILD = '20261218h', KEY = 'schem.pwa.build';
+  var BUILD = '20261218j', KEY = 'schem.pwa.build';
   try {
     if (localStorage.getItem(KEY) !== BUILD && location.search.indexOf('pb=' + BUILD) < 0) {
       localStorage.setItem(KEY, BUILD);
@@ -9281,20 +9281,36 @@ body.dark .toast { background: #f0f2f6; color: #16181c; }
     window.__esd = app; // 便于调试
   }
 
-  /* iOS 主屏幕 Web App 首帧常把顶栏渲染进系统状态栏的毛玻璃层里，文字发虚；
-     实测「点开再收起一次元件库抽屉」会强制整页重新合成，顶栏随即清晰。
-     这里在启动后复现一次等价的重合成：给 body 临时加一个合成提示属性再移除，
-     不碰 #app / .library 的 transform（那会改变抽屉 absolute 定位的包含块）。 */
+  /* iOS 主屏幕 Web App 首帧会被系统状态栏材质合成到同一层，整页发虚。
+     用户实测唯一有效动作是点开再收起元件库；这里在启动后复现同一条真实点击路径
+     （btnLib.onclick → toggleLibrary），不直接跨模块调用函数。
+     为避免看见闪动，临时禁用抽屉/遮罩过渡；两次点击后状态完全恢复。
+     不动 #app / .library 的 transform，避免破坏抽屉定位。 */
+  var glassSettleDone = false;
   function settleGlass() {
-    var b = document.body;
-    if (!b) return;
-    b.style.webkitBackfaceVisibility = 'hidden';
-    b.style.backfaceVisibility = 'hidden';
-    // 读一次布局，确保合成发生后再移除（移除后不残留包含块，抽屉定位不受影响）
-    void b.offsetHeight;
+    if (glassSettleDone) return;
+    var btn = document.getElementById('btnLib');
+    var panel = document.getElementById('libraryPanel');
+    var scrim = document.getElementById('navScrim');
+    if (!btn || typeof btn.click !== 'function' || !panel || !scrim) return;
+    glassSettleDone = true;
+    var pTrans = panel.style.transition;
+    var sTrans = scrim.style.transition;
+    var sAnim = scrim.style.animation;
+    panel.style.transition = 'none';
+    scrim.style.transition = 'none';
+    scrim.style.animation = 'none';
+    btn.click();                              // 真实打开：scrim 显示、backdrop-filter 生效
+    void document.body.offsetHeight;          // 强制合成
     requestAnimationFrame(function () {
-      b.style.webkitBackfaceVisibility = '';
-      b.style.backfaceVisibility = '';
+      requestAnimationFrame(function () {
+        btn.click();                          // 立即收起，恢复原状
+        void document.body.offsetHeight;      // WebKit 需要再次提交关闭后的样式
+        panel.style.transition = pTrans;
+        scrim.style.transition = sTrans;
+        scrim.style.animation = sAnim;
+        void document.body.offsetHeight;
+      });
     });
   }
   function startApp() {
