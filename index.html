@@ -3,10 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<!-- 顶部毛玻璃修复：不再让页面钻进 iOS 顶部系统栏（Safari 地址栏/状态栏是半透明毛玻璃，
-     内容铺到它背后就会透出发虚）。同时指定状态栏为非透明样式，避免全屏模式再次透出。 -->
+<!-- 顶部毛玻璃修复：不让页面钻进 iOS 顶部系统栏；并明确指定状态栏为纯白实色。
+     主屏幕（standalone）模式下 iOS 会自己画状态栏，缺 theme-color 时会用半透明浅灰材质，
+     看起来就是一层毛玻璃 —— 这里补上 theme-color，并把页面底色也改成纯白兜底。 -->
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="theme-color" content="#ffffff" />
 <!-- 破缓存：移动端 Safari/微信常缓存 HTML 导致发布后仍看到旧界面，这里强制每次校验最新版本 -->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -20,7 +22,7 @@
      避免 iOS 主屏幕图标的独立缓存停留在旧版（旧版带 viewport-fit=cover 会导致顶部发虚） -->
 <script>
 (function () {
-  var BUILD = '20261218a', KEY = 'schem.pwa.build';
+  var BUILD = '20261218b', KEY = 'schem.pwa.build';
   try {
     if (localStorage.getItem(KEY) !== BUILD && location.search.indexOf('pb=' + BUILD) < 0) {
       localStorage.setItem(KEY, BUILD);
@@ -41,7 +43,7 @@
  * ========================================================= */
 :root {
   /* 中性 */
-  --bg: #f6f6f5;
+  --bg: #ffffff;
   --panel: #ffffff;
   --panel-2: #f7f7f6;
   --panel-3: #f0f0ee;
@@ -110,10 +112,10 @@ body.dark {
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+/* iOS 主屏幕模式会采样 html/body 的底色来画状态栏；两边都给实色，避免它用半透明材质 */
+html, body { height: 100%; margin: 0; background: var(--bg); }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  background: var(--bg);
   color: var(--text);
   overflow: hidden;
   font-size: 13px;
@@ -731,6 +733,16 @@ body.dark .toast { background: #f0f2f6; color: #16181c; }
   .btn { font-size: 10.5px; }
 }
 
+/* iOS 主屏幕 Web App：顶栏强制实色，禁止任何毛玻璃/半透明叠加 */
+@media (display-mode: standalone) {
+  html, body, #app { background: var(--bg) !important; }
+  .topbar {
+    background: var(--panel) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    opacity: 1 !important;
+  }
+}
 </style>
 </head>
 <body>
