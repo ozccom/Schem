@@ -22,7 +22,7 @@
      避免 iOS 主屏幕图标的独立缓存停留在旧版（旧版带 viewport-fit=cover 会导致顶部发虚） -->
 <script>
 (function () {
-  var BUILD = '20261218g', KEY = 'schem.pwa.build';
+  var BUILD = '20261218h', KEY = 'schem.pwa.build';
   try {
     if (localStorage.getItem(KEY) !== BUILD && location.search.indexOf('pb=' + BUILD) < 0) {
       localStorage.setItem(KEY, BUILD);
@@ -9281,8 +9281,29 @@ body.dark .toast { background: #f0f2f6; color: #16181c; }
     window.__esd = app; // 便于调试
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  /* iOS 主屏幕 Web App 首帧常把顶栏渲染进系统状态栏的毛玻璃层里，文字发虚；
+     实测「点开再收起一次元件库抽屉」会强制整页重新合成，顶栏随即清晰。
+     这里在启动后复现一次等价的重合成：给 body 临时加一个合成提示属性再移除，
+     不碰 #app / .library 的 transform（那会改变抽屉 absolute 定位的包含块）。 */
+  function settleGlass() {
+    var b = document.body;
+    if (!b) return;
+    b.style.webkitBackfaceVisibility = 'hidden';
+    b.style.backfaceVisibility = 'hidden';
+    // 读一次布局，确保合成发生后再移除（移除后不残留包含块，抽屉定位不受影响）
+    void b.offsetHeight;
+    requestAnimationFrame(function () {
+      b.style.webkitBackfaceVisibility = '';
+      b.style.backfaceVisibility = '';
+    });
+  }
+  function startApp() {
+    boot();
+    requestAnimationFrame(function () { requestAnimationFrame(settleGlass); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
+  else startApp();
+  window.addEventListener('pageshow', settleGlass);
 
   return {  };
   })();
