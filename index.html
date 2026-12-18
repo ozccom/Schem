@@ -2,10 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<!-- 顶部毛玻璃修复：不让页面钻进 iOS 顶部系统栏；并明确指定状态栏为纯白实色。
-     主屏幕（standalone）模式下 iOS 会自己画状态栏，缺 theme-color 时会用半透明浅灰材质，
-     看起来就是一层毛玻璃 —— 这里补上 theme-color，并把页面底色也改成纯白兜底。 -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<!-- 顶部毛玻璃修复：viewport-fit=cover 让页面铺满整屏（横屏不再被系统缩进留出大黑边），
+     再用 env(safe-area-inset-*) 精确把顶栏推到状态栏下方、底部推到 Home 指示条上方。
+     主屏幕模式缺 theme-color 时 iOS 会用半透明浅灰材质画状态栏，看着像毛玻璃，故补上纯白。 -->
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="theme-color" content="#ffffff" />
@@ -22,7 +22,7 @@
      避免 iOS 主屏幕图标的独立缓存停留在旧版（旧版带 viewport-fit=cover 会导致顶部发虚） -->
 <script>
 (function () {
-  var BUILD = '20261218b', KEY = 'schem.pwa.build';
+  var BUILD = '20261218d', KEY = 'schem.pwa.build';
   try {
     if (localStorage.getItem(KEY) !== BUILD && location.search.indexOf('pb=' + BUILD) < 0) {
       localStorage.setItem(KEY, BUILD);
@@ -131,7 +131,16 @@ kbd {
 }
 .muted { color: var(--muted); }
 
-#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+/* 只留 iOS 安全区（状态栏 / Home 指示条），不做多余留白：
+   · 竖屏：顶部让出状态栏高度，顶栏文字不再被毛玻璃盖住发虚；底部让出 Home 指示条。
+   · 横屏：顶部 inset 为 0，顶栏紧贴屏幕顶；左右无需 padding —— 上一版左右的大空白
+     是「没有 viewport-fit=cover」时系统自己缩进的，铺满后就消失。 */
+#app {
+  display: flex; flex-direction: column;
+  height: 100vh; height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
 
 /* ---------------- 顶栏 ---------------- */
 .topbar {
@@ -595,7 +604,7 @@ body.dark .sheet-tab.active { color: var(--accent-2); }
 
 /* ---------------- Toast ---------------- */
 .toast {
-  position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
   background: color-mix(in srgb, var(--text) 92%, transparent);
   color: var(--panel); padding: 10px 16px; border-radius: 11px;
   font-size: 12.5px; z-index: 999; box-shadow: var(--shadow-2);
